@@ -393,6 +393,7 @@ def test_password_is_used_once_and_never_kept(service, monkeypatch):
     seal = [t for t in stages(tmp) if "gns3-firstboot" in t][0]
     assert "/etc/sudoers.d/90-gns3-builder" in seal   # the temporary sudo rule goes before the image is published
     monkeypatch.setenv("STUB_PASSWORD", "something else")
+    (tmp / "vm-off").unlink()   # the first build's seal switched the stub VM off
     wrong = create(store, make(name="Wrong"))
     module.Build(store.path(wrong)).execute()
     assert store.status(wrong)["state"] == "failed" and "password" in store.status(wrong)["message"] and not list((tmp / "images").glob("wrong*"))
