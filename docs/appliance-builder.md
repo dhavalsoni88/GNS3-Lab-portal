@@ -149,6 +149,13 @@ and running services. Use these to tighten the application's numbers.
   `min_*`, `cpu_flags`, `requires_license`, `services`, `ports` and `usage` are used. Host-side settings
   such as SSH, VNC and preview ports do not apply here.
 
+A whole build kit made by ubuntu-appliance-generator works too, for example
+`crapi-ubuntu-gns3-build-kit-v1.zip`: its `app.json`, scripts and icon are imported as they are. The
+builder writes the kit's profile to `/etc/gns3-appliance.json` in the VM and exports its
+`guest_environment`, like the kit's own `run.sh` does, and you give the baseline password on the build
+form instead of typing it in a terminal. The kit's `run.sh`, `appkit.py` and other host-side files are
+not used.
+
 All three scripts are required. Imported recipes are stored in `<builder dir>/recipes`, can be read under
 **Scripts** before a build, and can be deleted from the Applications list. Built-in applications cannot
 be deleted (they ship with the portal) but can be **hidden**, and shown again from the same list. Built-in names cannot be replaced. Each build keeps a copy

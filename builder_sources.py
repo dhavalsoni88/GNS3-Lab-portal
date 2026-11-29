@@ -324,7 +324,8 @@ git -C {folder} checkout --quiet --detach {commit}
             memory, cpu_total = compose_limits(text)
             environment = sorted(set(LOCAL_ONLY.findall(text)))   # ports bound to 127.0.0.1 unless set: open them to the lab
             name_in_dir = posixpath.basename(compose)
-            start, stop, kind = f"/usr/bin/docker compose -f {name_in_dir} up -d --build", f"/usr/bin/docker compose -f {name_in_dir} down", "oneshot"
+            # Images are pulled and built once, at install time; clones then start offline with what is in the image.
+            start, stop, kind = f"/usr/bin/docker compose -f {name_in_dir} up -d --no-build --pull never", f"/usr/bin/docker compose -f {name_in_dir} down", "oneshot"
             running = f"docker compose -f {q(name_in_dir)} ps --status running -q | grep -q ."
         else:
             ports = sorted({int(p.split("/")[0]) for line in EXPOSE.findall(text) for p in line.split() if p.split("/")[0].isdigit()})
@@ -332,7 +333,10 @@ git -C {folder} checkout --quiet --detach {commit}
             publish = " ".join(f"-p {p}:{p}" for p in ports)
             start, stop, kind = f"/usr/bin/docker run --rm --name {pb.slug(name)} {publish} {image}".replace("  ", " "), f"/usr/bin/docker stop {pb.slug(name)}", "simple"
             running = f"docker ps -q --filter name=^{pb.slug(name)}$ | grep -q ."
-        build_image = "" if compose else f"docker build -t {q(image)} {folder}\n"
+        build_image = (f"cd {folder}/{posixpath.dirname(compose) or '.'}\n"
+                       + "".join(f"export {var}=0.0.0.0\n" for var in environment)
+                       + f"docker compose -f {q(posixpath.basename(compose))} pull --ignore-buildable\ndocker compose -f {q(posixpath.basename(compose))} build\n") if compose \
+            else f"docker build -t {q(image)} {folder}\n"
         workdir = posixpath.join(folder, posixpath.dirname(compose)) if compose else folder
         install = clone + build_image + f"""cat > /etc/systemd/system/{unit} <<'UNIT'
 [Unit]
@@ -375,7 +379,8 @@ for _ in $(seq 1 90); do {running} && break; sleep 2; done
                              "packages": ["docker.io", "docker-compose-v2", "git", "curl"],
                              "usage": f"{repo} at commit {commit[:12]}, started by {unit} at boot." + (f" Ports: {', '.join(map(str, ports))}." if ports else "")},
                 "hooks": {"install-app.sh": install, "check-app.sh": check,
-                          "seal-app.sh": "# docker compose down / docker stop ran before this (the service is stopped). Named volumes keep their data:\n# remove them here if they hold per-instance state.\n" + SEAL_REVIEW},
+                          "seal-app.sh": (f"set -euo pipefail\n# The service is stopped. Remove the containers and data volumes made during the build, so every clone\n# starts with fresh application data; the images stay, so clones boot offline.\ncd {workdir}\n"
+                                          f"docker compose -f {q(posixpath.basename(compose))} down --volumes --remove-orphans\n" if compose else "") + SEAL_REVIEW},
                 "notes": notes}
 
     script = next((f for f in INSTALL_FILES if f in files), "")

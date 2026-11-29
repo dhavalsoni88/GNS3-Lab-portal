@@ -8,6 +8,7 @@ into GNS3's image folder and write the .gns3a next to the job. The portal shows 
 Standard library only.
 """
 import hashlib
+import re
 import secrets
 import json
 import os
@@ -197,6 +198,16 @@ class Build:
                  "install -d -m 700 /root/.gns3-build", APT_QUIET]
         if self.job.get("license_accepted"):
             lines.append("export APPLIANCE_ACCEPT_LICENSE=1")
+        # The appliance-kit contract: hooks may read their profile from /etc/gns3-appliance.json and get its guest_environment.
+        profile = recipe.get("profile") or {"id": self.job["recipe"], "display_name": recipe["label"], "version": self.job["version"],
+                                            "username": self.job["login_user"], "services": recipe["services"]}
+        end = "GNS3_PROFILE_" + secrets.token_hex(8)
+        lines += [f"cat > /etc/gns3-appliance.json <<'{end}'", json.dumps(profile, indent=2), end, "chmod 600 /etc/gns3-appliance.json"]
+        environment = profile.get("guest_environment") if isinstance(profile.get("guest_environment"), dict) else {}
+        for name, value in environment.items():
+            if not (isinstance(value, str) and re.fullmatch(r"[A-Z_][A-Z0-9_]{0,63}", str(name)) and "\n" not in value):
+                raise RuntimeError(f"guest_environment entry {name!r} must be NAME=single-line text.")
+            lines.append(f"export {name}={shlex.quote(value)}")
         lines += before or []
         for hook, text in steps:
             if not text.strip():
