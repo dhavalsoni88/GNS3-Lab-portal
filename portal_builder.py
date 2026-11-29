@@ -131,8 +131,9 @@ def _read_recipe(folder: Path, source: str) -> dict[str, Any]:
     hooks = {name: (folder / name).read_text() for name in HOOKS if (folder / name).is_file()}
     if not settings["custom"] and not settings["interactive"] and set(hooks) != set(HOOKS):
         raise ValueError("A recipe needs install-app.sh, check-app.sh and seal-app.sh.")
-    icon = folder / "icon.png"
-    return {**settings, "id": folder.name, "source": source, "hooks": hooks, "icon": icon if icon.is_file() else None}
+    icon, profile = folder / "icon.png", folder / "profile.json"
+    return {**settings, "id": folder.name, "source": source, "hooks": hooks, "icon": icon if icon.is_file() else None,
+            "profile": json.loads(profile.read_text()) if profile.is_file() else None}
 
 
 def hidden_builtins(imported: Path) -> set[str]:
@@ -223,11 +224,13 @@ def import_recipe(raw: bytes, imported: Path, taken: set[str]) -> str:
         icon = member(icon_name, MAX_ICON) if icon_name else b""
         if icon and not icon.startswith(PNG_MAGIC):
             icon = b""   # an SVG or other format is skipped; GNS3 shows its default icon
-    save_recipe(imported, recipe_id, settings, hooks, icon)
+    # A generator kit's scripts read their profile from /etc/gns3-appliance.json in the VM, so keep it as imported.
+    save_recipe(imported, recipe_id, settings, hooks, icon, profile=data if "display_name" in data else None)
     return recipe_id
 
 
-def save_recipe(imported: Path, recipe_id: str, settings: dict[str, Any], hooks: dict[str, str], icon: bytes = b"", replace: bool = False) -> None:
+def save_recipe(imported: Path, recipe_id: str, settings: dict[str, Any], hooks: dict[str, str], icon: bytes = b"", replace: bool = False,
+                profile: dict[str, Any] | None = None) -> None:
     """Write a checked recipe folder in one step: a half-written recipe is never visible to a build."""
     settings = {key: value for key, value in recipe_settings(settings).items() if key != "custom"}
     if not RECIPE_ID.match(recipe_id) or set(hooks) != set(HOOKS) or any(len(text.encode()) > MAX_SCRIPT for text in hooks.values()):
@@ -241,9 +244,13 @@ def save_recipe(imported: Path, recipe_id: str, settings: dict[str, Any], hooks:
         write_json(staging / "recipe.json", settings)
         for name, text in hooks.items():
             (staging / name).write_text(text.replace("\r\n", "\n"))
-        icon_path = target / "icon.png"
+        icon_path, profile_path = target / "icon.png", target / "profile.json"
         if icon or (replace and icon_path.is_file()):
             (staging / "icon.png").write_bytes(icon or icon_path.read_bytes())
+        if profile is not None:
+            write_json(staging / "profile.json", profile)
+        elif replace and profile_path.is_file():   # an edit in the portal keeps the imported kit profile
+            shutil.copyfile(profile_path, staging / "profile.json")
         if replace and target.exists():
             old = imported / f".{recipe_id}.old.{uuid.uuid4().hex}"
             os.rename(target, old)

@@ -90,7 +90,9 @@ def test_github_compose_dockerfile_installer_and_release(tmp_path, monkeypatch):
     draft = sources.draft("https://github.com/acme/vuln-app", tmp_path, print, set(), set())
     s = draft["settings"]
     assert s["services"] == ["vuln-app-app.service"] and [p["guest_port"] for p in s["ports"]] == [3306, 8080] and "docker.io" in s["packages"]
-    assert not s["requires_license"] and "checkout --quiet --detach c0ffee" in draft["hooks"]["install-app.sh"] and "docker compose -f docker-compose.yml up -d --build" in draft["hooks"]["install-app.sh"]
+    assert not s["requires_license"] and "checkout --quiet --detach c0ffee" in draft["hooks"]["install-app.sh"] and "docker compose -f docker-compose.yml pull --ignore-buildable" in draft["hooks"]["install-app.sh"]
+    assert "up -d --no-build --pull never" in draft["hooks"]["install-app.sh"]   # clones boot offline from the image cache
+    assert "down --volumes --remove-orphans" in draft["hooks"]["seal-app.sh"]   # every clone starts with fresh data
     bash_ok(draft["hooks"])
 
     # crAPI's layout: compose in a subfolder, ports bound to ${LISTEN_IP:-127.0.0.1}, container limits, commented ports

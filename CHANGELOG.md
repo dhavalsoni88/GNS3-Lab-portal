@@ -49,11 +49,15 @@ Everything after v9.1.0 in one release. Upgrade with `git pull` followed by
 - **From a link or a package.** Paste a GitHub repository, a `.deb` download link (a `wget` command
   works too) or Ubuntu package names, and the builder drafts the application for you to review:
   requirements, scripts (pinned by SHA-256 or commit) and notes. GitHub repositories install from a
-  `.deb` release, docker compose (also in subfolders, such as OWASP crAPI's `deploy/docker`, sized from
+  `.deb` release, docker compose (images fetched once at install, clones boot offline with
+  `--no-build --pull never`, data volumes reset before sealing; also in subfolders, such as OWASP crAPI's `deploy/docker`, sized from
   its container limits and opened to the lab network when it binds to 127.0.0.1), a Dockerfile or
   `install.sh`.
 - **Import** an application as a zip (`recipe.json` with its scripts, or an ubuntu-appliance-generator
-  profile). Imported and drafted applications can be read, edited and deleted; built-in ones can be
+  profile, or a whole build kit such as `crapi-ubuntu-gns3-build-kit-v1.zip`). A kit's profile is
+  written to `/etc/gns3-appliance.json` in the build VM and its `guest_environment` is exported, as the
+  kits' own wrapper does, so its scripts run unchanged; the portal asks for the baseline password on the
+  build form instead of in a terminal. Imported and drafted applications can be read, edited and deleted; built-in ones can be
   hidden and shown again. Design: [ADR-0001](docs/adr/0001-appliance-recipes-from-generator-profiles.md).
 - **Licence acceptance** is a checkbox on the form for applications that need one, and is audited.
 - **Access to the build VM:** the build form asks for the baseline user's password. It is used once to

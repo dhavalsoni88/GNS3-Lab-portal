@@ -393,6 +393,7 @@ def test_password_is_used_once_and_never_kept(service, monkeypatch):
     seal = [t for t in stages(tmp) if "gns3-firstboot" in t][0]
     assert "/etc/sudoers.d/90-gns3-builder" in seal   # the temporary sudo rule goes before the image is published
     monkeypatch.setenv("STUB_PASSWORD", "something else")
+    (tmp / "vm-off").unlink()   # the first build's seal switched the stub VM off
     wrong = create(store, make(name="Wrong"))
     module.Build(store.path(wrong)).execute()
     assert store.status(wrong)["state"] == "failed" and "password" in store.status(wrong)["message"] and not list((tmp / "images").glob("wrong*"))
@@ -468,3 +469,22 @@ def test_build_page_links_to_cockpit_only_with_libvirt(client, base, monkeypatch
     monkeypatch.setattr(portal, "BUILDER_LIBVIRT", True)
     page = client.get(f"/admin/appliance-builder/{job_id}").text
     assert ":9090/machines" in page and f"gns3-build-{job_id[:12]}" in page
+
+
+def test_imported_kit_profile_reaches_the_vm_with_its_environment(service):
+    module, tmp = service
+    folder = tmp / "b" / "recipes"
+    kit = {"kit/app.json": json.dumps({"id": "kitapp", "display_name": "Kit app", "version": "2", "cpus": 2, "ram": 4096, "disk_gib": 20,
+                                       "services": ["kitapp.service"], "guest_environment": {"KIT_MODE": "lab $x 'q'"}}),
+           "kit/install-app.sh": "[[ -f /etc/gns3-appliance.json ]] || exit 1\n", "kit/check-app.sh": "true\n", "kit/seal-app.sh": "true\n"}
+    assert pb.import_recipe(recipe_zip(kit), folder, set()) == "kitapp"
+    recipe = pb.load_recipes(folder)["kitapp"]
+    assert recipe["profile"]["guest_environment"] == {"KIT_MODE": "lab $x 'q'"}
+    pb.save_recipe(folder, "kitapp", {k: recipe[k] for k in ("label", "cpus", "ram", "disk_gb")}, recipe["hooks"], replace=True)
+    assert pb.load_recipes(folder)["kitapp"]["profile"]["display_name"] == "Kit app"   # an edit in the portal keeps the profile
+    job = pb.make_job(form(recipe="kitapp", name="Kit"), pb.load_recipes(folder), ["ubuntu-base.qcow2"], "admin")
+    job_id = create(pb.JobStore(tmp / "b"), job)
+    module.Build(pb.JobStore(tmp / "b").path(job_id)).execute()
+    install = [t for t in stages(tmp) if t.strip()][0]
+    assert '"display_name": "Kit app"' in install and "export KIT_MODE='lab $x '\"'\"'q'\"'\"''" in install
+    assert install.index("/etc/gns3-appliance.json") < install.index("== install-app.sh")
