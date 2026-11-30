@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # One-time setup that puts the GNS3 Lab Portal behind HTTPS on this server.
 #
-#   sudo bash scripts/setup-https.sh --fqdn lab.example.com [--san "lab,192.168.10.10"]
+#   sudo bash scripts/setup-https.sh --fqdn lab.example.com [--san "lab,192.168.10.10"] [--webui-port 3443]
+#
+# --webui-port also serves GNS3's own web UI over HTTPS on that port (same certificate), points the portal's
+# "Open in GNS3" links at it, and makes the web UI follow each user's light or dark choice in the portal.
 #
 # It creates a first self-signed certificate (so Nginx can start), installs an Nginx site that serves
 # HTTPS and redirects HTTP to it, and installs a small root helper plus a systemd path unit that reloads
@@ -18,8 +21,9 @@ SERVICE_USER=www-data
 FQDN=""
 SANS=""
 REPLACE=0
+WEBUI_PORT=""
 STAMP=$(date +%Y%m%d-%H%M%S)
-usage() { echo "Usage: sudo bash $0 --fqdn lab.example.com [--san name,ip,...] [--service-user www-data] [--replace-existing]" >&2; exit 2; }
+usage() { echo "Usage: sudo bash $0 --fqdn lab.example.com [--san name,ip,...] [--webui-port 3443] [--service-user www-data] [--replace-existing]" >&2; exit 2; }
 fail() { printf '\nSETUP STOPPED: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -29,6 +33,7 @@ while [[ $# -gt 0 ]]; do
     --san) SANS="${2:-}"; shift 2 ;;
     --service-user) SERVICE_USER="${2:-}"; shift 2 ;;
     --replace-existing) REPLACE=1; shift ;;
+    --webui-port) WEBUI_PORT="${2:-}"; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -51,6 +56,16 @@ env_set() {
   sed -i "/^[[:space:]]*$1=/d" "$ENV_FILE"
   printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"
 }
+GNS3_UPSTREAM=$(env_get GNS3_URL); GNS3_UPSTREAM=${GNS3_UPSTREAM:-http://127.0.0.1:3080}; GNS3_UPSTREAM=${GNS3_UPSTREAM%/}
+previous_webui=$(env_get GNS3_WEBUI_URL)
+if [[ -z $WEBUI_PORT && $previous_webui == "https://$FQDN:"* ]]; then
+  WEBUI_PORT=${previous_webui##*:}   # a re-run keeps the web UI port set up last time
+fi
+if [[ -n $WEBUI_PORT ]]; then
+  [[ $WEBUI_PORT =~ ^[0-9]{4,5}$ && $WEBUI_PORT -le 65535 && $WEBUI_PORT -ne 8088 ]] || fail "--webui-port must be a free port from 1000 to 65535 (not 8088)."
+  [[ $GNS3_UPSTREAM =~ ^https?://[A-Za-z0-9.:-]+$ ]] || fail "GNS3_URL in .env must be like http://127.0.0.1:3080 (no path) to serve the web UI."
+  [[ $WEBUI_PORT != "${GNS3_UPSTREAM##*:}" ]] || fail "--webui-port must differ from the GNS3 server's own port (${GNS3_UPSTREAM##*:})."
+fi
 TLS_DIR=$(env_get PORTAL_TLS_DIR)
 TLS_DIR=${TLS_DIR:-$PORTAL_DIR/data/tls}
 CONF=/etc/nginx/conf.d/gns3-lab-portal.conf
@@ -107,6 +122,10 @@ fi
 step "Installing the Nginx site"
 [[ -f $CONF ]] && cp -a "$CONF" "$CONF.before"
 sed -e "s|@FQDN@|$FQDN|g" -e "s|@TLS_DIR@|$TLS_DIR|g" "$PORTAL_DIR/deploy/nginx/gns3-lab-portal-https.conf" > "$CONF"
+if [[ -n $WEBUI_PORT ]]; then
+  sed -e "s|@FQDN@|$FQDN|g" -e "s|@TLS_DIR@|$TLS_DIR|g" -e "s|@WEBUI_PORT@|$WEBUI_PORT|g" -e "s|@GNS3_URL@|$GNS3_UPSTREAM|g" \
+    "$PORTAL_DIR/deploy/nginx/gns3-webui-https.conf" >> "$CONF"
+fi
 [[ -e /proc/net/if_inet6 ]] && sed -i 's/^\([[:space:]]*\)#ipv6# /\1/' "$CONF"
 if ! nginx -t; then
   restore
@@ -131,6 +150,7 @@ step "Pointing the portal at its HTTPS address"
 cp -a "$ENV_FILE" "$ENV_FILE.backup-$STAMP"
 chmod 600 "$ENV_FILE.backup-$STAMP"
 env_set PORTAL_PUBLIC_URL "https://$FQDN"
+[[ -z $WEBUI_PORT ]] || env_set GNS3_WEBUI_URL "https://$FQDN:$WEBUI_PORT"
 sed -i '/^[[:space:]]*PORTAL_COOKIE_SECURE=/d' "$ENV_FILE"   # HTTPS-only cookies are the default once PORTAL_PUBLIC_URL is https://
 
 step "Starting Nginx and restarting the portal"
@@ -145,5 +165,9 @@ HTTPS IS SET UP.
   certificate authority, upload a certificate and key, or make another self-signed one.
   Port 443 must be reachable (for example: sudo ufw allow 443/tcp). Port 3080 (GNS3) stays closed to users.
   Previous .env saved as $ENV_FILE.backup-$STAMP.
+EOF
+[[ -z $WEBUI_PORT ]] || cat <<EOF
+  GNS3 web UI: https://$FQDN:$WEBUI_PORT/ (open it with: sudo ufw allow $WEBUI_PORT/tcp). It follows each user's
+  light or dark theme in the portal when opened from "Open in GNS3". Close port 3080 to users now.
 EOF
 [[ ${#moved[@]} -eq 0 ]] || echo "  Replaced Nginx files are in $BACKUP_DIR."

@@ -1,4 +1,5 @@
 """HTTPS certificates: self-signed, signing requests, uploads, and the hand-off to Nginx."""
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
 
 import app as portal
+import portal_builder as pb
 import portal_tls as tls
 
 
@@ -226,3 +228,12 @@ def test_signing_request_ids_cannot_point_outside_the_pending_folder(tmp_path):
     for bad in ("..", "../active", "a" * 16 + "/..", "G" * 16, ""):
         with pytest.raises(tls.TlsError):
             store.pending_folder(bad)
+
+
+def test_web_ui_proxy_keeps_the_theme_script_literal():
+    """Nginx would expand $ and drop backslashes inside sub_filter, breaking the script the web UI runs."""
+    conf = (pb.ROOT / "deploy" / "nginx" / "gns3-webui-https.conf").read_text()
+    script = conf.split("sub_filter '</head>' '", 1)[1].split("';", 1)[0]
+    assert 'localStorage.setItem("theme",t)' in script and "$" not in script and "\\" not in script and "'" not in script
+    assert set(re.findall(r"@([A-Z0-9_]+)@", conf)) == {"WEBUI_PORT", "FQDN", "TLS_DIR", "GNS3_URL"}   # all filled by setup-https.sh
+    assert 'proxy_set_header Accept-Encoding ""' in conf   # sub_filter cannot edit a gzip body

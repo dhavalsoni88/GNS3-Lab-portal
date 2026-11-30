@@ -20,7 +20,7 @@
     <form method="post" action="/projects/{{ project.project_id }}/start" onsubmit="return confirm('Start all stopped nodes in this lab?')"><input type="hidden" name="return_to" value="{{ return_to }}"><button class="big">Start lab</button></form>
     {% endif %}
     {% if can_edit %}<a class="button big" href="#backups" data-open-tab="backups">Back up</a>{% endif %}
-    <a class="button primary big" target="_blank" rel="noopener" href="{{ access_lab_url }}">Open in GNS3<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (new tab)</span></a>
+    <a data-gns3-link class="button primary big" target="_blank" rel="noopener" href="{{ access_lab_url }}">Open in GNS3<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (new tab)</span></a>
   </div>
 </div>
 

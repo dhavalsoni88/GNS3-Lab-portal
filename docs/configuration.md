@@ -10,7 +10,7 @@ loads them from `/opt/gns3-lab-portal/.env`; start from
 |---|---|---|
 | `GNS3_URL` | `http://127.0.0.1:3080` | GNS3 controller API address used by the portal backend. |
 | `GNS3_USERNAME`, `GNS3_PASSWORD` | empty | Controller credentials. Leave empty only if the controller has no authentication. |
-| `GNS3_WEBUI_URL` | `GNS3_URL` | Address users' browsers use for **Open in GNS3** links, for example a reverse-proxied URL. |
+| `GNS3_WEBUI_URL` | `GNS3_URL` | Address users' browsers use for **Open in GNS3** links, for example a reverse-proxied URL. `setup-https.sh --webui-port` sets it to the HTTPS web UI ([docs/https.md](https.md)). |
 | `GNS3_WEBUI_SERVER_ID` | `1` | Server number in the bundled GNS3 web UI's project links. |
 | `GNS3_TIMEOUT_SECONDS` | `3600` | Longest wait for a single controller request, such as creating a snapshot. |
 | `GNS3_IMAGES_DIR` | `<GNS3 folder>/images/QEMU` | The **appliance store**: GNS3's QEMU image folder, where published appliance disks go. `<GNS3 folder>` is the parent of `GNS3_PROJECTS_DIR`, or `/home/gns3/GNS3`. The portal service user needs write access. |

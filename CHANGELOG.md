@@ -25,6 +25,10 @@ Everything after v9.1.0 in one release. Upgrade with `git pull` followed by
   helper that reloads Nginx after a new certificate is installed, so the portal never runs as root. If
   Nginx rejects a certificate, the previous one is restored automatically. An existing Nginx site for
   the portal, and its `sites-enabled` link, are moved aside with `--replace-existing`.
+- `setup-https.sh --webui-port 3443` also serves GNS3's own web UI over HTTPS on that port, with the
+  same certificate, and points **Open in GNS3** at it. The web UI then opens in the light or dark theme
+  each user chose in the portal (**System** follows their device). It stays a separate origin, so GNS3's
+  pages never see the portal's sign-in cookie.
 
 ### New: appliance builder
 

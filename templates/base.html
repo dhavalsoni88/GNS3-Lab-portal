@@ -97,7 +97,10 @@
 {% endif %}
 <script>
 (()=>{const root=document.documentElement,key="portal-theme";let saved="system";try{const v=localStorage.getItem(key);if(v==="light"||v==="dark")saved=v}catch(e){}
-const mark=v=>document.querySelectorAll("[data-theme-choice]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeChoice===v)));mark(saved);
+const scheme=matchMedia("(prefers-color-scheme: dark)");
+// GNS3's web UI (behind setup-https.sh --webui-port) copies portal_theme into its own light/dark setting
+const links=()=>{const t=root.dataset.theme||(scheme.matches?"dark":"light");document.querySelectorAll("a[data-gns3-link]").forEach(a=>{const u=new URL(a.href);u.searchParams.set("portal_theme",t);a.href=u})};
+const mark=v=>{document.querySelectorAll("[data-theme-choice]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeChoice===v)));links()};mark(saved);scheme.addEventListener("change",links);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-theme-choice]");if(!b)return;const v=b.dataset.themeChoice;
 if(v==="system")delete root.dataset.theme;else root.dataset.theme=v;try{if(v==="system")localStorage.removeItem(key);else localStorage.setItem(key,v)}catch(err){}mark(v)})})();
 document.querySelectorAll('time.local-time').forEach(node=>{const value=new Date(node.dateTime);if(!Number.isNaN(value.valueOf()))node.textContent=value.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})});

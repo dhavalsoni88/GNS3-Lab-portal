@@ -24,6 +24,31 @@ and stops. Review it, then add `--replace-existing` to move it to a backup
 folder. If `nginx -t` rejects the result, everything is put back. Safe to re-run;
 it keeps the installed certificate.
 
+## GNS3 web UI over HTTPS, in the portal's theme
+
+```bash
+sudo bash scripts/setup-https.sh --fqdn lab.example.com --webui-port 3443
+sudo ufw allow 3443/tcp
+```
+
+Nginx then also serves GNS3's own web UI at `https://lab.example.com:3443/` with the portal's
+certificate, proxied to `GNS3_URL`, websockets included. `GNS3_WEBUI_URL` is set to that address, so
+**Open in GNS3** goes there. Re-running `setup-https.sh` keeps the port.
+
+The links carry `?portal_theme=light` or `dark`: the user's choice in the portal, or for **System**,
+their device's setting. Nginx adds a few lines to the web UI's page that save it as the web UI's own
+theme, so the lab opens light or dark to match. Changing the theme in GNS3 afterwards lasts until the
+next **Open in GNS3**.
+
+- The port is a different origin from the portal on purpose: GNS3's pages cannot read the portal's
+  sign-in cookie or act as the portal.
+- It is HTTPS for what users reach today on port 3080, not access control: anyone who reaches the
+  port reaches the GNS3 web UI and API. Close 3080 to users afterwards, and keep the advice in
+  [SECURITY.md](../SECURITY.md).
+- The GNS3 desktop client is not affected. Its look is chosen on each PC in **Edit › Preferences ›
+  General**, on the *General* tab: *Style* (Charcoal, Dark, Classic, Legacy), and *Symbol theme for
+  new templates*, which only applies to templates added after the change.
+
 ## Choosing a certificate
 
 | Option | Use when | Notes |
