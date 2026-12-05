@@ -534,6 +534,8 @@ app.add_middleware(AuditContextMiddleware)
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["auth_enabled"] = AUTH_ENABLED
 templates.env.filters["storage_size"] = format_storage_size
+# Audit details are stored as a JSON string; parse for display.
+templates.env.filters["fromjson"] = lambda value: json.loads(value) if value else {}
 
 
 def session_token_hash(token: str) -> str:

@@ -16,18 +16,23 @@
 </div>
 <div class="table-card">
   <table class="data responsive">
-    <thead><tr><th scope="col">When</th><th scope="col">Action</th>{% if audit_all %}<th scope="col">User</th>{% endif %}<th scope="col">Target</th><th scope="col">Result</th>{% if audit_all %}<th scope="col">Source IP</th>{% endif %}</tr></thead>
-    <tbody>{% for item in audit %}{% set outcome = item.outcome or 'success' %}
-      <tr data-audit-row data-outcome="{{ outcome }}" data-search="{{ (item.action ~ ' ' ~ item.actor ~ ' ' ~ item.target ~ ' ' ~ (item.source_ip or '')) | lower }}">
+    <thead><tr><th scope="col">When</th><th scope="col">Action</th>{% if audit_all %}<th scope="col">User</th>{% endif %}<th scope="col">Target</th><th scope="col">Result</th>{% if audit_all %}<th scope="col">Source IP</th>{% endif %}<th scope="col">Details</th></tr></thead>
+    <tbody>{% for item in audit %}{% set outcome = item.outcome or 'success' %}{% set details = item.details | fromjson %}
+      <tr data-audit-row data-outcome="{{ outcome }}" data-search="{{ (item.action ~ ' ' ~ item.actor ~ ' ' ~ item.target ~ ' ' ~ (item.source_ip or '') ~ ' ' ~ (item.details or '')) | lower }}">
         <td class="primary-cell"><time class="local-time" datetime="{{ item.timestamp }}">—</time></td>
         <td data-label="Action">{{ item.action.replace('_', ' ') | capitalize }}</td>
         {% if audit_all %}<td data-label="User">{{ item.actor }}</td>{% endif %}
         <td data-label="Target" class="mono" style="word-break:break-all">{{ item.target }}</td>
         <td data-label="Result">{% if outcome == 'success' %}<span class="pill ok">Success</span>{% else %}<span class="pill bad">{{ outcome | capitalize }}</span>{% endif %}</td>
         {% if audit_all %}<td data-label="Source IP" class="mono">{{ item.source_ip or '—' }}</td>{% endif %}
+        <td data-label="Details">{% if details or (audit_all and (item.user_agent or item.request_id)) %}<details><summary class="link" style="cursor:pointer">View</summary><dl class="audit-details" style="margin:4px 0 0;font-size:.85em">
+          {% for key, value in details.items() %}<dt class="muted">{{ key.replace('_', ' ') }}</dt><dd class="mono" style="margin:0 0 4px;word-break:break-all">{{ value if value is string or value is number else value | tojson }}</dd>{% endfor %}
+          {% if audit_all and item.user_agent %}<dt class="muted">user agent</dt><dd class="mono" style="margin:0 0 4px;word-break:break-all">{{ item.user_agent }}</dd>{% endif %}
+          {% if audit_all and item.request_id %}<dt class="muted">request id</dt><dd class="mono" style="margin:0">{{ item.request_id }}</dd>{% endif %}
+        </dl></details>{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>{% else %}
-      <tr><td class="empty" colspan="6">No activity recorded yet.</td></tr>{% endfor %}
-      <tr data-no-match hidden><td class="empty" colspan="6">Nothing matches that filter.</td></tr>
+      <tr><td class="empty" colspan="7">No activity recorded yet.</td></tr>{% endfor %}
+      <tr data-no-match hidden><td class="empty" colspan="7">Nothing matches that filter.</td></tr>
     </tbody>
   </table>
 </div>
